@@ -54,8 +54,8 @@ public enum LoginEndpoint
 /// <summary>The panel's own sign-in: a cookie scheme, a policy over it, a login page and sign-out.</summary>
 internal static class Login
 {
-    public const string Scheme = "AdminForge";
-    public const string Policy = "AdminForge.SignedIn";
+    public const string Scheme = AdminForgeLogin.Scheme;
+    public const string Policy = AdminForgeLogin.Policy;
     public const string LoginPath = PanelModel.Root + "/login";
     public const string LogoutPath = PanelModel.Root + "/logout";
 
@@ -114,8 +114,14 @@ internal static class Login
         (LoginEndpoint, IEndpointConventionBuilder)[] mapped =
         [
             (LoginEndpoint.Page, endpoints.MapGet(LoginPath, Show).AllowAnonymous().DenyFraming()),
-            (LoginEndpoint.SignIn, endpoints.MapPost(LoginPath, SignInAsync).AllowAnonymous().DenyFraming()),
-            (LoginEndpoint.SignOut, endpoints.MapPost(LogoutPath, SignOut).RequireAuthorization(Policy)),
+            (
+                LoginEndpoint.SignIn,
+                endpoints.MapPost(LoginPath, SignInAsync).AllowAnonymous().DenyFraming()
+            ),
+            (
+                LoginEndpoint.SignOut,
+                endpoints.MapPost(LogoutPath, SignOut).RequireAuthorization(Policy)
+            ),
         ];
         foreach (var (which, endpoint) in mapped)
             conventions?.Invoke(which, endpoint);
@@ -147,13 +153,17 @@ internal static class Login
             case LoginResult.Accepted ok:
                 // The scheme's own identity, so the principal counts as signed in whatever the validator built.
                 var identity = new ClaimsIdentity(
-                    ok.Principal.Claims
-                        .Where(c => c.Type is not (Revalidation.SessionClaim or Revalidation.AuthTimeClaim))
+                    ok.Principal.Claims.Where(c =>
+                            c.Type is not (Revalidation.SessionClaim or Revalidation.AuthTimeClaim)
+                        )
                         .Append(new Claim(Revalidation.SessionClaim, Guid.NewGuid().ToString("N")))
                         .Append(
                             new Claim(
                                 Revalidation.AuthTimeClaim,
-                                clock.GetUtcNow().ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
+                                clock
+                                    .GetUtcNow()
+                                    .ToUnixTimeSeconds()
+                                    .ToString(CultureInfo.InvariantCulture),
                                 ClaimValueTypes.Integer64
                             )
                         ),

@@ -428,6 +428,9 @@ panel.UseLogin<Credentials>(endpoints: (which, e) =>
 
 The panel's endpoints stay out of the host's OpenAPI document.
 
+A host endpoint goes behind the same session with `.RequireAuthorization(AdminForgeLogin.Policy)`.
+An anonymous request to it is redirected to the login page, as the panel's own are.
+
 An open panel keeps its user for as long as the tab stays open, so the panel asks again while it
 runs:
 

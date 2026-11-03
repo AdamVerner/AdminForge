@@ -2,11 +2,12 @@ using System.Net;
 using System.Reflection;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using static AdminForge.Tests.PanelHost;
@@ -43,7 +44,8 @@ public class LoginTests
                         e.AddEndpointFilter(
                             async (context, next) =>
                             {
-                                context.HttpContext.Response.Headers["X-Host-Filter"] = which.ToString();
+                                context.HttpContext.Response.Headers["X-Host-Filter"] =
+                                    which.ToString();
                                 return await next(context);
                             }
                         )
@@ -52,17 +54,26 @@ public class LoginTests
         );
         var browser = host.Http(null, new CookieContainer());
 
-        Assert.Equal("Page", (await browser.GetAsync("/admin/login")).Headers.GetValues("X-Host-Filter").Single());
+        Assert.Equal(
+            "Page",
+            (await browser.GetAsync("/admin/login")).Headers.GetValues("X-Host-Filter").Single()
+        );
         Assert.Equal(
             "SignIn",
-            (await SignInAsync(browser, "admin", "nope")).Headers.GetValues("X-Host-Filter").Single()
+            (await SignInAsync(browser, "admin", "nope"))
+                .Headers.GetValues("X-Host-Filter")
+                .Single()
         );
 
         // The panel's own endpoints stay out of the host's OpenAPI document.
-        var described = host.Services.GetRequiredService<EndpointDataSource>().Endpoints
-            .OfType<RouteEndpoint>()
+        var described = host
+            .Services.GetRequiredService<EndpointDataSource>()
+            .Endpoints.OfType<RouteEndpoint>()
             .Where(e => e.Metadata.GetMetadata<MethodInfo>() is not null)
-            .Where(e => e.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>()?.ExcludeFromDescription != true)
+            .Where(e =>
+                e.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>()?.ExcludeFromDescription
+                != true
+            )
             .Select(e => e.RoutePattern.RawText);
         Assert.Empty(described);
     }
@@ -72,14 +83,22 @@ public class LoginTests
     {
         await using var host = await PanelHost.StartAsync(
             p => p.UseLogin<LockingLogin>(),
-            login: true
+            login: true,
+            map: app =>
+                app.MapGet("/host", () => "host").RequireAuthorization(AdminForgeLogin.Policy)
         );
         var cookies = new CookieContainer();
         var browser = host.Http(null, cookies);
 
-        var anonymous = await browser.GetAsync("/admin");
-        Assert.Equal(HttpStatusCode.Redirect, anonymous.StatusCode);
-        Assert.StartsWith("http://localhost/admin/login", anonymous.Headers.Location!.ToString());
+        foreach (var path in new[] { "/admin", "/host" })
+        {
+            var anonymous = await browser.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Redirect, anonymous.StatusCode);
+            Assert.StartsWith(
+                "http://localhost/admin/login",
+                anonymous.Headers.Location!.ToString()
+            );
+        }
 
         PanelHost.AssertUnframeable(await browser.GetAsync("/admin/login"));
         var wrong = await SignInAsync(browser, "admin", "nope");
@@ -105,13 +124,17 @@ public class LoginTests
         var panel = await browser.GetAsync("/admin");
         Assert.Equal(HttpStatusCode.OK, panel.StatusCode);
         Assert.True(new Page(await panel.Content.ReadAsStringAsync()).Has("nav:home"));
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/host")).StatusCode);
 
         // Signing out takes an antiforgery token; a cross-site POST without one is refused.
         Assert.Equal(
             HttpStatusCode.BadRequest,
             (await browser.PostAsync("/admin/logout", null)).StatusCode
         );
-        Assert.Equal(HttpStatusCode.Redirect, (await SignOutAsync(host, browser, cookies)).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Redirect,
+            (await SignOutAsync(host, browser, cookies)).StatusCode
+        );
         Assert.Equal(HttpStatusCode.Redirect, (await browser.GetAsync("/admin")).StatusCode);
     }
 
@@ -122,7 +145,10 @@ public class LoginTests
         await using var host = await PanelHost.StartAsync(
             p =>
                 p.UseLogin<LockingLogin>()
-                    .Revalidate(TimeSpan.FromMilliseconds(100), (_, _, _) => Task.FromResult(allowed)),
+                    .Revalidate(
+                        TimeSpan.FromMilliseconds(100),
+                        (_, _, _) => Task.FromResult(allowed)
+                    ),
             login: true
         );
         var cookies = new CookieContainer();
@@ -150,15 +176,26 @@ public class LoginTests
         allowed = false;
         Assert.Equal(HttpStatusCode.Redirect, (await browser.GetAsync("/admin")).StatusCode);
         var deadline = DateTime.UtcNow.AddSeconds(5);
-        while ((await circuit.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true && DateTime.UtcNow < deadline)
+        while (
+            (await circuit.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true
+            && DateTime.UtcNow < deadline
+        )
             await Task.Delay(50);
         Assert.False((await circuit.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated);
     }
 
     /// <summary>Signs out with the token the account menu renders for the signed-in admin.</summary>
-    private static async Task<HttpResponseMessage> SignOutAsync(PanelHost host, HttpClient browser, CookieContainer cookies)
+    private static async Task<HttpResponseMessage> SignOutAsync(
+        PanelHost host,
+        HttpClient browser,
+        CookieContainer cookies
+    )
     {
-        var menu = new DefaultHttpContext { RequestServices = host.Services, User = SignedIn(host, cookies) };
+        var menu = new DefaultHttpContext
+        {
+            RequestServices = host.Services,
+            User = SignedIn(host, cookies),
+        };
         menu.Request.Headers.Cookie = cookies.GetCookieHeader(new Uri("http://localhost/admin"));
         var tokens = host.Services.GetRequiredService<IAntiforgery>().GetAndStoreTokens(menu);
         return await browser.PostAsync(
@@ -169,8 +206,11 @@ public class LoginTests
 
     /// <summary>The principal the browser's sign-in cookie carries, as the cookie scheme reads it.</summary>
     private static ClaimsPrincipal SignedIn(PanelHost host, CookieContainer cookies) =>
-        host.Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
-            .Get(Login.Scheme)
-            .TicketDataFormat.Unprotect(cookies.GetCookies(new Uri("http://localhost/admin"))["adminforge"]!.Value)!
+        host
+            .Services.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(AdminForgeLogin.Scheme)
+            .TicketDataFormat.Unprotect(
+                cookies.GetCookies(new Uri("http://localhost/admin"))["adminforge"]!.Value
+            )!
             .Principal;
 }

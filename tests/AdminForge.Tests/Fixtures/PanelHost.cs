@@ -57,7 +57,8 @@ public sealed partial class PanelHost : IAsyncDisposable
     public static async Task<PanelHost> StartAsync(
         Action<PanelBuilder>? panel = null,
         Action<IServiceCollection>? services = null,
-        bool login = false
+        bool login = false,
+        Action<WebApplication>? map = null
     )
     {
         var app = Build(
@@ -76,6 +77,7 @@ public sealed partial class PanelHost : IAsyncDisposable
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapAdminForge();
+        map?.Invoke(app);
         await app.StartAsync();
         return new PanelHost(app, connection);
     }
