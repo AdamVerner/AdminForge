@@ -1,12 +1,14 @@
 <Project>
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
     <IsPackable>false</IsPackable>
+    <!-- .NET 11 Blazor analyzers; the flagged sites are deliberate. -->
+    <NoWarn>$(NoWarn);BL0012;BL0013;BL0016</NoWarn>
   </PropertyGroup>
 
   <!-- Each src project is its own package; the XML docs travel in it. Missing-doc warnings stay off. -->
