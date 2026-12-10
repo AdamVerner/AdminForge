@@ -7,8 +7,11 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Builder;
+using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 using static AdminForge.Tests.PanelHost;
 
 namespace AdminForge.Tests;
@@ -62,7 +65,7 @@ public class McpTests
     [Fact]
     public async Task Tools_read_write_act_submit_and_load_a_dashboard_through_the_panel()
     {
-        await using var host = await PanelHost.StartAsync(Panel());
+        await using var host = await PanelHost.StartAsync(Panel(), HostServer, map: a => a.MapMcp("/host-mcp"));
         await using var mcp = await host.ConnectMcpAsync();
 
         var assign = (await mcp.ListToolsAsync()).Single(t => t.Name == "ticket_assign");
@@ -160,7 +163,31 @@ public class McpTests
             ],
             host.Audit.Select(e => e.Operation)
         );
+
+        // The host's own MCP endpoint shares the server and sees none of the panel's tools.
+        await using var other = await McpClient.CreateAsync(
+            new HttpClientTransport(
+                new HttpClientTransportOptions { Endpoint = new Uri("http://localhost/host-mcp") },
+                host.Http(null)
+            )
+        );
+        Assert.Equal(["echo"], await ToolNamesAsync(other));
+        Assert.Null(other.ServerInstructions);
+        Assert.DoesNotContain("echo", await ToolNamesAsync(mcp));
     }
+
+    private static void HostServer(IServiceCollection services) =>
+        services.Configure<HttpServerTransportOptions>(transport =>
+        {
+            var next = transport.ConfigureSessionOptions;
+            transport.ConfigureSessionOptions = async (http, mcp, ct) =>
+            {
+                if (http.Request.Path.StartsWithSegments("/host-mcp"))
+                    mcp.ToolCollection = [McpServerTool.Create(() => "hi", new() { Name = "echo" })];
+                else if (next is not null)
+                    await next(http, mcp, ct);
+            };
+        });
 
     [Fact]
     public async Task A_connection_holds_its_grant_while_its_admin_may_and_until_it_is_ended()

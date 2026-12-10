@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using ModelContextProtocol.AspNetCore;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -49,73 +50,19 @@ public static class McpPanelExtensions
                         .RequireAuthenticatedUser()
                         .RequireClaim(AdminForgeMcp.ConnectionClaim)
             );
-        services
-            .AddMcpServer()
-            .WithHttpTransport(o => o.Stateless = true)
-            .WithRequestFilters(f =>
-                f.AddListToolsFilter(next =>
-                    async (ctx, ct) =>
-                    {
-                        var result = await next(ctx, ct).ConfigureAwait(false);
-                        var adminPanel = PanelTool.Panel(ctx.Services!);
-                        var user = ctx.Services!.GetRequiredService<IUserAccessor>().GetUser();
-                        var byName = ctx.Services!.GetRequiredService<PanelTools>().ByName;
-                        var visible = new List<Tool>();
-                        foreach (var tool in result.Tools)
-                        {
-                            if (!byName.TryGetValue(tool.Name, out var panelTool))
-                            {
-                                visible.Add(tool);
-                                continue;
-                            }
-                            if (
-                                !PanelTool.Granted(user, tool.Name)
-                                || !await panelTool
-                                    .IsAllowedAsync(adminPanel, ct)
-                                    .ConfigureAwait(false)
-                            )
-                                continue;
-                            // A choice loader that fails, already logged, lists its tool without choices.
-                            try
-                            {
-                                visible.Add(
-                                    await panelTool
-                                        .DescribeAsync(adminPanel, ct)
-                                        .ConfigureAwait(false)
-                                );
-                            }
-                            catch (AdminRejection)
-                            {
-                                visible.Add(tool);
-                            }
-                        }
-                        result.Tools = visible;
-                        return result;
-                    }
-                )
-            );
-        services
-            .AddOptions<McpServerOptions>()
-            .Configure<PanelModel, PanelTools>(
-                (mcp, model, tools) =>
-                {
-                    mcp.ToolCollection ??= [];
-                    foreach (var tool in tools.All)
-                        mcp.ToolCollection.Add(tool);
-                    mcp.ServerInfo = new Implementation
-                    {
-                        Name = model.Title,
-                        Version =
-                            typeof(McpPanelExtensions).Assembly.GetName().Version?.ToString(3)
-                            ?? "0.0.0",
-                    };
-                    var env = model.Environment is { } e ? $" ({e.Label})" : "";
-                    mcp.ServerInstructions =
-                        $"{model.Title}{env}: the admin panel as tools. list_* returns the list columns of a page; "
-                        + "get_* returns every column of one row and the first rows of its related tables. "
-                        + "Keys are the strings list_* shows. Tools you do not see are ones this connection may not run.";
-                }
-            );
+        services.AddMcpServer().WithHttpTransport(o => o.Stateless = true);
+        // The host's MCP server is shared: the panel configures it only for requests on its own path.
+        services.Configure<HttpServerTransportOptions>(transport =>
+        {
+            var next = transport.ConfigureSessionOptions;
+            transport.ConfigureSessionOptions = async (http, mcp, ct) =>
+            {
+                if (http.Request.Path.StartsWithSegments(options.Path))
+                    ConfigurePanelServer(http.RequestServices, mcp);
+                else if (next is not null)
+                    await next(http, mcp, ct).ConfigureAwait(false);
+            };
+        });
 
         McpConnectionTables.Register(panel, options.Path);
         panel.Endpoints.Add(
@@ -133,5 +80,67 @@ public static class McpPanelExtensions
             }
         );
         return panel;
+    }
+
+    private static void ConfigurePanelServer(IServiceProvider services, McpServerOptions mcp)
+    {
+        var model = services.GetRequiredService<PanelModel>();
+        var tools = services.GetRequiredService<PanelTools>();
+        mcp.ToolCollection ??= [];
+        foreach (var tool in tools.All)
+            mcp.ToolCollection.Add(tool);
+        mcp.ServerInfo = new Implementation
+        {
+            Name = model.Title,
+            Version =
+                typeof(McpPanelExtensions).Assembly.GetName().Version?.ToString(3)
+                ?? "0.0.0",
+        };
+        var env = model.Environment is { } e ? $" ({e.Label})" : "";
+        mcp.ServerInstructions =
+            $"{model.Title}{env}: the admin panel as tools. list_* returns the list columns of a page; "
+            + "get_* returns every column of one row and the first rows of its related tables. "
+            + "Keys are the strings list_* shows. Tools you do not see are ones this connection may not run.";
+        mcp.Filters.Request.ListToolsFilters.Add(
+            next =>
+                async (ctx, ct) =>
+                {
+                    var result = await next(ctx, ct).ConfigureAwait(false);
+                    var adminPanel = PanelTool.Panel(ctx.Services!);
+                    var user = ctx.Services!.GetRequiredService<IUserAccessor>().GetUser();
+                    var byName = ctx.Services!.GetRequiredService<PanelTools>().ByName;
+                    var visible = new List<Tool>();
+                    foreach (var tool in result.Tools)
+                    {
+                        if (!byName.TryGetValue(tool.Name, out var panelTool))
+                        {
+                            visible.Add(tool);
+                            continue;
+                        }
+                        if (
+                            !PanelTool.Granted(user, tool.Name)
+                            || !await panelTool
+                                .IsAllowedAsync(adminPanel, ct)
+                                .ConfigureAwait(false)
+                        )
+                            continue;
+                        // A choice loader that fails, already logged, lists its tool without choices.
+                        try
+                        {
+                            visible.Add(
+                                await panelTool
+                                    .DescribeAsync(adminPanel, ct)
+                                    .ConfigureAwait(false)
+                            );
+                        }
+                        catch (AdminRejection)
+                        {
+                            visible.Add(tool);
+                        }
+                    }
+                    result.Tools = visible;
+                    return result;
+                }
+        );
     }
 }
