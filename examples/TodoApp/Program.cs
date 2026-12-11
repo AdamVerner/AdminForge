@@ -29,13 +29,6 @@ builder.Services.AddAdminForge(panel =>
         })
         .Render<TodoApp.Pages.TaskBanner>(AdminSlot.AboveDetail)
         .UseLogin<DemoCredentials>()
-        .UseMcp(o =>
-        {
-            o.Path = "/mcp";
-            // Behind a proxy the Host header cannot be trusted to build the OAuth documents.
-            if (builder.Configuration["PublicBaseUrl"] is { } url)
-                o.PublicBaseUrl = new Uri(url);
-        })
         .UseEntityFramework<AppDbContext>()
         .Policy<FrozenWhenDonePolicy>()
         .Audit<AuditLogSink>()

@@ -51,7 +51,7 @@ public interface IAdminPolicy
     ValueTask<bool> AllowsAsync(AdminRequest request, CancellationToken ct);
 }
 
-/// <summary>Who the current operation runs as: the circuit's user in the panel, the connection's admin over MCP.</summary>
+/// <summary>Who the current operation runs as: the circuit's user in the panel, the request's user over MCP.</summary>
 public interface IUserAccessor
 {
     ClaimsPrincipal GetUser();

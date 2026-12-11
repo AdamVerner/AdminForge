@@ -174,47 +174,14 @@ public sealed partial class PanelHost : IAsyncDisposable
         return await work(scope.ServiceProvider.GetRequiredService<TestDb>());
     }
 
-    /// <summary>Connects the SDK's client through the panel's OAuth; <paramref name="user"/>'s browser ticks what <paramref name="pick"/> chooses.</summary>
-    public async Task<McpClient> ConnectMcpAsync(
-        Func<IReadOnlyList<string>, IEnumerable<string>>? pick = null,
-        string user = "admin"
-    )
-    {
-        var browser = Http(user);
-        var transport = new HttpClientTransport(
-            new HttpClientTransportOptions
-            {
-                Endpoint = new Uri("http://localhost/mcp"),
-                OAuth = new ClientOAuthOptions
-                {
-                    RedirectUri = new Uri("http://localhost/callback"),
-                    DynamicClientRegistration = new() { ClientName = "Test agent" },
-                    AuthorizationCallbackHandler = async (context, ct) =>
-                    {
-                        var query = await ConsentAsync(
-                            browser,
-                            context.AuthorizationUri,
-                            pick ?? (all => all),
-                            ct
-                        );
-                        return new AuthorizationResult
-                        {
-                            Code = query["code"].ToString(),
-                            State = query["state"].ToString(),
-                            Iss = query["iss"].ToString(),
-                        };
-                    },
-                },
-            },
-            Http(null)
+    /// <summary>Connects the SDK's client as <paramref name="user"/>, signed in by the test header.</summary>
+    public Task<McpClient> ConnectMcpAsync(string user = "admin") =>
+        McpClient.CreateAsync(
+            new HttpClientTransport(
+                new HttpClientTransportOptions { Endpoint = new Uri("http://localhost/mcp") },
+                Http(user)
+            )
         );
-        // The probe for the newer handshake includes the consent; on a loaded machine the default
-        // timeout cut it short and the fallback handshake asked for a second consent.
-        return await McpClient.CreateAsync(
-            transport,
-            new McpClientOptions { DiscoverProbeTimeout = TimeSpan.FromMinutes(1) }
-        );
-    }
 
     /// <summary>Posts the login form as a browser does, with the antiforgery token its page carries.</summary>
     public static async Task<HttpResponseMessage> SignInAsync(
@@ -251,44 +218,6 @@ public sealed partial class PanelHost : IAsyncDisposable
             "frame-ancestors 'none'",
             response.Headers.GetValues("Content-Security-Policy").Single()
         );
-    }
-
-    /// <summary>Opens the consent page as the browser's admin, ticks tools, allows, and returns the callback's query.</summary>
-    public static async Task<
-        Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
-    > ConsentAsync(
-        HttpClient browser,
-        Uri authorize,
-        Func<IReadOnlyList<string>, IEnumerable<string>> pick,
-        CancellationToken ct
-    )
-    {
-        var page = await browser.GetAsync(authorize, ct);
-        var html = await page.Content.ReadAsStringAsync(ct);
-        Assert.True(page.StatusCode == HttpStatusCode.OK, $"{page.StatusCode} {authorize} {html}");
-        AssertUnframeable(page);
-        Assert.Contains("""data-af="redirect-host">localhost</strong>""", html);
-        Assert.DoesNotContain("remote-redirect", html);
-        var doc = new HtmlParser().ParseDocument(html);
-        var fields = doc.QuerySelectorAll("input[type=hidden]")
-            .Select(i => new KeyValuePair<string, string>(
-                i.GetAttribute("name")!,
-                i.GetAttribute("value") ?? ""
-            ))
-            .ToList();
-        var offered = doc.QuerySelectorAll("input[name=tools]")
-            .Select(i => i.GetAttribute("value")!)
-            .ToList();
-        fields.AddRange(pick(offered).Select(t => new KeyValuePair<string, string>("tools", t)));
-        fields.Add(new("expires", "60"));
-        fields.Add(new("decision", "allow"));
-        var redirect = await browser.PostAsync(
-            new Uri(authorize, doc.QuerySelector("form[method=post]")!.GetAttribute("action")!),
-            new FormUrlEncodedContent(fields),
-            ct
-        );
-        Assert.Equal(HttpStatusCode.Redirect, redirect.StatusCode);
-        return QueryHelpers.ParseQuery(redirect.Headers.Location!.Query);
     }
 
     public async ValueTask DisposeAsync()

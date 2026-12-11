@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageId>AdminForge.Mcp</PackageId>
-    <Description>Serves an AdminForge panel as MCP tools behind the panel's own OAuth.</Description>
+    <Description>Serves an AdminForge panel as MCP tools behind the host's own authorization policy.</Description>
     <RootNamespace>AdminForge.Mcp</RootNamespace>
   </PropertyGroup>
 

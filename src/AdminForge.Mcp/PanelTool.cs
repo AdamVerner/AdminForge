@@ -26,19 +26,12 @@ internal abstract class PanelTool : McpServerTool
 
     protected abstract Tool Describe();
 
-    /// <summary>Where the consent page files the tool: its owner's sidebar entry and title.</summary>
-    public abstract NavModel Nav { get; }
-    public abstract string Section { get; }
-
-    /// <summary>Whether the caller may run this tool at all, as tools/list and the consent page ask.</summary>
+    /// <summary>Whether the caller may run this tool at all, as tools/list asks.</summary>
     public abstract Task<bool> IsAllowedAsync(AdminPanel panel, CancellationToken ct);
 
     /// <summary>The tool as this caller sees it; one with select fields lists the choices loaded for them.</summary>
     public virtual Task<Tool> DescribeAsync(AdminPanel panel, CancellationToken ct) =>
         Task.FromResult(ProtocolTool);
-
-    public static bool Granted(ClaimsPrincipal user, string toolName) =>
-        user.HasClaim(AdminForgeMcp.ToolClaim, toolName);
 
     protected abstract Task<CallToolResult> RunAsync(
         AdminPanel panel,
@@ -54,14 +47,11 @@ internal abstract class PanelTool : McpServerTool
         var services =
             request.Services
             ?? throw new InvalidOperationException("MCP requests must run in a DI scope.");
-        var user = services.GetRequiredService<IUserAccessor>().GetUser();
-        if (!Granted(user, ProtocolTool.Name))
-            return Error($"Forbidden: this connection was not granted {ProtocolTool.Name}.");
         try
         {
             return await RunAsync(
                     Panel(services),
-                    new ToolArgs(request.Params?.Arguments, user),
+                    new ToolArgs(request.Params?.Arguments),
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -159,13 +149,8 @@ internal abstract class PanelTool : McpServerTool
 }
 
 /// <summary>The call's arguments by name.</summary>
-internal readonly struct ToolArgs(IDictionary<string, JsonElement>? values, ClaimsPrincipal user)
+internal readonly struct ToolArgs(IDictionary<string, JsonElement>? values)
 {
-    /// <summary>Whether the connection was granted a tool that reads <paramref name="tableId"/>'s rows.</summary>
-    public bool GrantsRowsOf(string tableId) =>
-        PanelTool.Granted(user, $"list_{PanelTool.Snake(tableId)}")
-        || PanelTool.Granted(user, $"get_{PanelTool.Snake(tableId)}");
-
     private readonly IDictionary<string, JsonElement> _values =
         values ?? new Dictionary<string, JsonElement>();
 
@@ -186,14 +171,20 @@ internal readonly struct ToolArgs(IDictionary<string, JsonElement>? values, Clai
         !TryGet(name, out var e) ? null
         : e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var i) ? i
         : e.ValueKind == JsonValueKind.String
-            && int.TryParse(e.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+        && int.TryParse(
+            e.GetString(),
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var parsed
+        )
             ? parsed
         : throw new ArgumentException($"'{name}' must be an integer.");
 
     public bool Bool(string name) =>
         !TryGet(name, out var e) ? false
         : e.ValueKind is JsonValueKind.True or JsonValueKind.False ? e.GetBoolean()
-        : e.ValueKind == JsonValueKind.String && bool.TryParse(e.GetString(), out var parsed) ? parsed
+        : e.ValueKind == JsonValueKind.String && bool.TryParse(e.GetString(), out var parsed)
+            ? parsed
         : throw new ArgumentException($"'{name}' must be true or false.");
 
     /// <summary>Every argument but the key, as values the panel converts and validates; one it does not know is refused there.</summary>
@@ -204,7 +195,10 @@ internal readonly struct ToolArgs(IDictionary<string, JsonElement>? values, Clai
             values[name] =
                 e.ValueKind == JsonValueKind.Array
                     ? e.EnumerateArray()
-                        .Select(i => Convert.ToString(JsonSchema.Scalar(i), CultureInfo.InvariantCulture) ?? "")
+                        .Select(i =>
+                            Convert.ToString(JsonSchema.Scalar(i), CultureInfo.InvariantCulture)
+                            ?? ""
+                        )
                         .ToList()
                     : JsonSchema.Scalar(e);
         return values;

@@ -6,7 +6,6 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/AdminForge/AdminForge.csproj" />
-    <ProjectReference Include="../../src/AdminForge.Mcp/AdminForge.Mcp.csproj" />
     <ProjectReference Include="../../src/AdminForge.EntityFrameworkCore/AdminForge.EntityFrameworkCore.csproj" />
   </ItemGroup>
 

@@ -101,9 +101,7 @@ public class ShellTests
 
         // The sidebar: hidden entries and the home dashboard stay out, Settings comes last, and
         // Account entries go to the account menu instead.
-        // MCP's own Settings tables are its tests' business.
-        var sidebar = home.Hooks("nav:").Where(h => !h.StartsWith("mcp", StringComparison.Ordinal));
-        Assert.Equal(["home", "ticket", "ops", "who-am-i"], sidebar);
+        Assert.Equal(["home", "ticket", "ops", "who-am-i"], home.Hooks("nav:"));
         using (var admin = host.As())
         {
             var nav = await admin.Panel.NavAsync();
@@ -145,23 +143,29 @@ public class ShellTests
         Assert.Contains("withUrl(\"admin/_blazor\")", shell.Html);
         Assert.Equal(
             System.Net.HttpStatusCode.OK,
-            (await host.Http().PostAsync("/admin/_blazor/negotiate?negotiateVersion=1", null)).StatusCode
+            (
+                await host.Http().PostAsync("/admin/_blazor/negotiate?negotiateVersion=1", null)
+            ).StatusCode
         );
         Assert.NotEqual(
             System.Net.HttpStatusCode.OK,
-            (await host.Http(null).PostAsync("/admin/_blazor/negotiate?negotiateVersion=1", null)).StatusCode
+            (
+                await host.Http(null).PostAsync("/admin/_blazor/negotiate?negotiateVersion=1", null)
+            ).StatusCode
         );
 
         // A page that finds nothing at its address answers 404 too, with its own message.
-        foreach (var (path, message) in new[]
-        {
-            ("/admin/entities/nope", "There is no table 'nope'."),
-            ("/admin/entities/ticket/999", "Ticket has no row with the key '999'."),
-            ("/admin/entities/ticket/999/edit", "Ticket has no row with the key '999'."),
-            ("/admin/entities/ticket/x", "'x' is not a valid key for Ticket."),
-            ("/admin/forms/nope", "There is no form 'nope'."),
-            ("/admin/dashboards/nope", "There is no dashboard 'nope'."),
-        })
+        foreach (
+            var (path, message) in new[]
+            {
+                ("/admin/entities/nope", "There is no table 'nope'."),
+                ("/admin/entities/ticket/999", "Ticket has no row with the key '999'."),
+                ("/admin/entities/ticket/999/edit", "Ticket has no row with the key '999'."),
+                ("/admin/entities/ticket/x", "'x' is not a valid key for Ticket."),
+                ("/admin/forms/nope", "There is no form 'nope'."),
+                ("/admin/dashboards/nope", "There is no dashboard 'nope'."),
+            }
+        )
         {
             var response = await host.Http().GetAsync(path);
             Assert.Equal(System.Net.HttpStatusCode.NotFound, response.StatusCode);
@@ -169,10 +173,6 @@ public class ShellTests
             Assert.Contains(message, body.Text("not-found").Replace("&#x27;", "'"));
             Assert.True(body.Has("nav:ticket"));
         }
-        Assert.Equal(
-            System.Net.HttpStatusCode.OK,
-            (await host.Http(null).GetAsync("/.well-known/oauth-protected-resource/mcp")).StatusCode
-        );
     }
 
     [Fact]
@@ -180,23 +180,31 @@ public class ShellTests
     {
         await using var host = await PanelHost.StartAsync(p =>
             p.Table<Ticket>()
-                .Dashboard("ops", d => d.Row(r => r.Stat<TestDb, int>("Open", (db, ct) => db.Tickets.CountAsync(ct))))
+                .Dashboard(
+                    "ops",
+                    d =>
+                        d.Row(r =>
+                            r.Stat<TestDb, int>("Open", (db, ct) => db.Tickets.CountAsync(ct))
+                        )
+                )
                 .Page<WhoAmIPage>(x => x.Title("Who am I"))
                 .Form<NoteInput>("notes", f => f.Run(_ => { }))
                 .Render<CallerNotice>(AdminSlot.AbovePage)
         );
         await host.Db(Seed.OpenAndDoneAsync);
 
-        foreach (var path in new[]
-        {
-            "/admin",
-            "/admin/entities/ticket",
-            "/admin/entities/ticket/1",
-            "/admin/dashboards/ops",
-            "/admin/forms/notes",
-            "/admin/whoami",
-            "/admin/no-such-page",
-        })
+        foreach (
+            var path in new[]
+            {
+                "/admin",
+                "/admin/entities/ticket",
+                "/admin/entities/ticket/1",
+                "/admin/dashboards/ops",
+                "/admin/forms/notes",
+                "/admin/whoami",
+                "/admin/no-such-page",
+            }
+        )
         {
             var response = await host.Http("ada").GetAsync(path);
             var page = new Page(await response.Content.ReadAsStringAsync());

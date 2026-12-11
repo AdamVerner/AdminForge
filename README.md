@@ -455,37 +455,22 @@ open tabs.
 `AdminForge.Mcp` serves the panel as MCP tools for AI agents:
 
 ```csharp
-panel
-    .UseLogin<Credentials>()
-    .UseMcp(o =>
-    {
-        o.Path = "/mcp";
-        o.PublicBaseUrl = new Uri("https://admin.example/");
-    });
+panel.UseMcp(o =>
+{
+    o.Path = "/admin/mcp";
+    o.Policy = "AdminMcp"; // a policy over a bearer scheme of the host's
+});
 ```
 
-An MCP client signs in through the panel. The admin picks the tools the connection gets on a
-consent page, and every call runs as that admin through the same pipeline. MCP needs a signed-in
-panel, so use it with `RequireAuthorization(...)` or `UseLogin<T>()`.
+Every call runs as the request's user through the same pipeline as the panel: the umbrella policy,
+the host's `IAdminPolicy` and the audit apply to each call. AdminForge does not sign MCP clients in.
+The host supplies the policy and the scheme behind it; an MCP client sends a bearer header, so a
+cookie policy does not reach it. Without `Policy`, the panel's own policy is used.
 
-- Set `PublicBaseUrl` behind a proxy. Without it, the OAuth documents take their URLs from the
-  request's Host header.
-- Connections live in memory and end on a restart. To keep them, register your own
-  `IMcpConnectionStore` that advances a refresh token atomically and stores every `McpConnection`
-  property, including the admin's `NameClaimType` and `RoleClaimType`. Persist the Data Protection
-  keys too. Without persisted keys, every token dies on a restart.
-- A refresh token that is used again ends its connection as a replay. The exception is reuse within
-  10 seconds of its first use, while the token that replaced it is still the newest. That is a
-  client refreshing from two requests at once. The grace is held per process.
-- The pipeline checks every tool call against the claims captured at consent. To cut off an admin
-  at once, make your umbrella policy check live state, not only claims.
-- Grants use the stable ids of tables and actions, so a renamed title keeps existing grants.
-- Tools you register yourself on the same MCP server are not part of the consent grant: every
-  connection sees and calls them under the umbrella policy alone.
+- `tools/list` shows only the tools the caller may run.
+- Tools you register yourself on the same MCP server run under your own endpoint's policy.
 - An action with `Confirm(...)` runs over MCP without a question. The tool's description includes
   that text.
-- "My MCP connections" in the account menu and "All MCP connections" in the `NavArea.Settings`
-  area list the connections. Each has an audited action that ends a connection.
 
 ## Theming
 

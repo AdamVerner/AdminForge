@@ -8,8 +8,6 @@ internal abstract class TableTool(TableModel table) : PanelTool
 {
     protected TableModel Table { get; } = table;
     protected string Slug { get; } = PanelTool.Snake(table.Id);
-    public override NavModel Nav => Table.Nav;
-    public override string Section => Table.Title;
 
     protected JsonObject Fields(bool creating) =>
         JsonSchema.Fields(Table.Editable(creating).Select(c => c.Edit!));
@@ -143,8 +141,10 @@ internal sealed class GetTool(TableModel table) : TableTool(table)
         if (view.Related.Count > 0)
         {
             var related = new JsonObject();
-            foreach (var link in view.Related.Where(l => args.GrantsRowsOf(l.Model.TableId)))
+            foreach (var link in view.Related)
             {
+                if (!await panel.CanAsync(link.Model.TableId, AdminOp.Read, ct))
+                    continue;
                 var page = await panel.ListAsync(
                     link.Model.TableId,
                     new ListRequest(PageSize: RelatedRows, Filters: link.Filter),
@@ -288,9 +288,6 @@ internal sealed class ActionTool(TableModel table, ActionModel action) : TableTo
 
 internal sealed class FormTool(FormModel form) : PanelTool
 {
-    public override NavModel Nav => form.Nav;
-    public override string Section => form.Title;
-
     protected override Tool Describe() => Describe(null);
 
     private Tool Describe(IReadOnlyDictionary<string, IReadOnlyList<AdminOption>>? choices) =>
@@ -321,9 +318,6 @@ internal sealed class FormTool(FormModel form) : PanelTool
 
 internal sealed class DashboardTool(DashboardModel dashboard) : PanelTool
 {
-    public override NavModel Nav => dashboard.Nav;
-    public override string Section => dashboard.Title;
-
     protected override Tool Describe() =>
         Tool(
             $"dashboard_{PanelTool.Snake(dashboard.Id)}",
@@ -364,10 +358,7 @@ internal sealed class DashboardTool(DashboardModel dashboard) : PanelTool
                     break;
                 case TableWidgetView t:
                     o["table"] = t.TableId;
-                    if (args.GrantsRowsOf(t.TableId))
-                        o["rows"] = Rows(t.Rows);
-                    else
-                        o["error"] = $"This connection was not granted {t.TableId}.";
+                    o["rows"] = Rows(t.Rows);
                     break;
             }
             widgets[id] = o;
@@ -378,9 +369,6 @@ internal sealed class DashboardTool(DashboardModel dashboard) : PanelTool
 
 internal sealed class SearchTool : PanelTool
 {
-    public override NavModel Nav { get; } = new(null, NavArea.Main, false, -1);
-    public override string Section => "Search";
-
     protected override Tool Describe() =>
         Tool(
             "search",
@@ -417,7 +405,7 @@ internal sealed class SearchTool : PanelTool
             ct
         );
         var result = new JsonObject();
-        foreach (var g in hits.Where(h => args.GrantsRowsOf(h.TableId)).GroupBy(h => h.TableId))
+        foreach (var g in hits.GroupBy(h => h.TableId))
             result[g.Key] = new JsonArray([
                 .. g.Select(h => (JsonNode)new JsonObject { ["key"] = h.Key, ["label"] = h.Label }),
             ]);

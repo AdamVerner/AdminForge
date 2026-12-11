@@ -122,7 +122,7 @@ public class StartupTests
                         .Table<Ticket>(t => t.Column(x => x.AssigneeId, c => c.LinksTo<Event>())),
                 "Event, which has no table"
             },
-            { "mcp without a policy", p => p.AllowAnonymous().UseMcp(), "needs a signed-in panel" },
+            { "mcp without a policy", p => p.AllowAnonymous().UseMcp(), "AdminForge MCP needs a policy" },
             {
                 "two MCP tools with one name",
                 p =>
