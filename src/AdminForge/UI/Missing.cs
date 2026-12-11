@@ -23,7 +23,11 @@ internal sealed class Missing(NavigationManager nav)
     public void Show(string body, TableModel? back = null)
     {
         _uri = nav.Uri;
-        _note = (body, back is null ? null : Links.List(back.Id), back is null ? null : $"Back to {back.Title}");
+        _note = (
+            body,
+            back is null ? null : Links.List(back.Id),
+            back is null ? null : $"Back to {back.Title}"
+        );
         nav.NotFound();
     }
 }

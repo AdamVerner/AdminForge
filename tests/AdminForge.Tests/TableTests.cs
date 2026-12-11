@@ -22,33 +22,53 @@ public class TableTests
             p.Table<Ticket>(t => t.DeleteWhen(x => x.Status != TicketStatus.Done))
         );
         using var admin = host.As();
-        var open = await admin.Panel.CreateAsync("ticket", Args(("Title", "Still open"), ("Status", "Open")));
-        var done = await admin.Panel.CreateAsync("ticket", Args(("Title", "All done"), ("Status", "Done")));
+        var open = await admin.Panel.CreateAsync(
+            "ticket",
+            Args(("Title", "Still open"), ("Status", "Open"))
+        );
+        var done = await admin.Panel.CreateAsync(
+            "ticket",
+            Args(("Title", "All done"), ("Status", "Done"))
+        );
 
-        var offered = (await admin.Panel.ListAsync("ticket", new ListRequest())).Rows
-            .ToDictionary(r => r.Key, r => r.Allowed.Delete);
+        var offered = (await admin.Panel.ListAsync("ticket", new ListRequest())).Rows.ToDictionary(
+            r => r.Key,
+            r => r.Allowed.Delete
+        );
         Assert.Equal((true, false), (offered[open], offered[done]));
         Assert.False((await admin.Panel.GetAsync("ticket", done))!.Row.Allowed.Delete);
 
-        var refused = await Assert.ThrowsAsync<AdminRejection>(() => admin.Panel.DeleteAsync("ticket", done));
+        var refused = await Assert.ThrowsAsync<AdminRejection>(() =>
+            admin.Panel.DeleteAsync("ticket", done)
+        );
         Assert.Equal("Delete does not apply to All done.", refused.Message);
         await admin.Panel.DeleteAsync("ticket", open);
-        Assert.Equal(["All done"], await host.Db(db => db.Tickets.Select(t => t.Title).ToListAsync()));
+        Assert.Equal(
+            ["All done"],
+            await host.Db(db => db.Tickets.Select(t => t.Title).ToListAsync())
+        );
 
         // Who may not delete hears that first, not whether Delete applies to a row they may not touch.
         host.Policy.Allows = r => r is not TableRequest<Ticket> { Op: AdminOp.Delete };
-        var forbidden = await Assert.ThrowsAnyAsync<AdminRejection>(() => admin.Panel.DeleteAsync("ticket", done));
+        var forbidden = await Assert.ThrowsAnyAsync<AdminRejection>(() =>
+            admin.Panel.DeleteAsync("ticket", done)
+        );
         Assert.Equal("You may not delete from Ticket.", forbidden.Message);
     }
 
     [Fact]
     public async Task An_EF_table_edits_a_constant_default_never_queries_an_unmapped_property_and_searches_no_hidden_text()
     {
-        await using var host = await PanelHost.StartAsync(p => p.Table<Gadget>(t => t.Hide(g => g.Secret)));
+        await using var host = await PanelHost.StartAsync(p =>
+            p.Table<Gadget>(t => t.Hide(g => g.Secret))
+        );
         var table = host.Services.GetRequiredService<PanelModel>().Table("gadget")!;
         Assert.NotNull(table.Column("Tier")!.Edit);
         var shout = table.Column("Shout")!;
-        Assert.Equal((false, false, false), (shout.Sortable, shout.Filterable, shout.Edit is not null));
+        Assert.Equal(
+            (false, false, false),
+            (shout.Sortable, shout.Filterable, shout.Edit is not null)
+        );
 
         using var admin = host.As();
         await admin.Panel.CreateAsync("gadget", Args(("Name", "Lamp"), ("Tier", "pro")));
@@ -59,8 +79,12 @@ public class TableTests
             return await db.SaveChangesAsync();
         });
         Assert.Equal("pro", await host.Db(db => db.Gadgets.Select(g => g.Tier).SingleAsync()));
-        Assert.Empty((await admin.Panel.ListAsync("gadget", new ListRequest(Search: "hunter"))).Rows);
-        Assert.Single((await admin.Panel.ListAsync("gadget", new ListRequest(Search: "lamp"))).Rows);
+        Assert.Empty(
+            (await admin.Panel.ListAsync("gadget", new ListRequest(Search: "hunter"))).Rows
+        );
+        Assert.Single(
+            (await admin.Panel.ListAsync("gadget", new ListRequest(Search: "lamp"))).Rows
+        );
     }
 
     [Fact]
@@ -69,13 +93,27 @@ public class TableTests
         await using var host = await PanelHost.StartAsync(p =>
             p.Table<Ticket>(t => t.Source<EfSource<TestDb, Ticket>>(s => s.Search(findsKey: true)))
         );
-        var title = host.Services.GetRequiredService<PanelModel>().Table("ticket")!.Column("Title")!;
+        var title = host
+            .Services.GetRequiredService<PanelModel>()
+            .Table("ticket")!
+            .Column("Title")!;
         Assert.True(title.Sortable && title.Filterable);
 
         using var admin = host.As();
-        var key = await admin.Panel.CreateAsync("ticket", Args(("Title", "Printer jam"), ("Status", "Open")));
-        await admin.Panel.CreateAsync("ticket", Args(("Title", $"Ticket {key}0"), ("Status", "Open")));
-        Assert.Equal(key, Assert.Single((await admin.Panel.ListAsync("ticket", new ListRequest(Search: key))).Rows).Key);
+        var key = await admin.Panel.CreateAsync(
+            "ticket",
+            Args(("Title", "Printer jam"), ("Status", "Open"))
+        );
+        await admin.Panel.CreateAsync(
+            "ticket",
+            Args(("Title", $"Ticket {key}0"), ("Status", "Open"))
+        );
+        Assert.Equal(
+            key,
+            Assert
+                .Single((await admin.Panel.ListAsync("ticket", new ListRequest(Search: key))).Rows)
+                .Key
+        );
     }
 
     [Fact]
@@ -89,13 +127,25 @@ public class TableTests
         var first = await admin.Panel.ListAsync("ticket", new ListRequest(PageSize: 10));
         Assert.Equal((2, 3), (first.Rows.Count, first.Total));
         // The next page starts where the clamped one ended, not where the asked-for size would.
-        Assert.Equal(["Three"], (await admin.Panel.ListAsync("ticket", new ListRequest(Page: 1, PageSize: 10))).Rows.Select(r => r.Label));
+        Assert.Equal(
+            ["Three"],
+            (
+                await admin.Panel.ListAsync("ticket", new ListRequest(Page: 1, PageSize: 10))
+            ).Rows.Select(r => r.Label)
+        );
 
         var failure = Record.Exception(() =>
         {
             var app = PanelHost.Build(
-                p => p.AllowAnonymous().MaxPageSize(2).UseEntityFramework<TestDb>().Table<Ticket>()
-                    .Dashboard("ops", d => d.Row(r => r.Table<Ticket>("Recent", w => w.Take(5)))),
+                p =>
+                    p.AllowAnonymous()
+                        .MaxPageSize(2)
+                        .UseEntityFramework<TestDb>()
+                        .Table<Ticket>()
+                        .Dashboard(
+                            "ops",
+                            d => d.Row(r => r.Table<Ticket>("Recent", w => w.Take(5)))
+                        ),
                 null,
                 out var db
             );
@@ -124,7 +174,10 @@ public class TableTests
         // A page past the end, from a stale link or after a delete, lands on the last one.
         var past = await host.Http().GetAsync("/admin/entities/ticket?page=9");
         Assert.Equal(System.Net.HttpStatusCode.Redirect, past.StatusCode);
-        Assert.Equal("/admin/entities/ticket", past.Headers.Location!.AbsolutePath + past.Headers.Location.Query);
+        Assert.Equal(
+            "/admin/entities/ticket",
+            past.Headers.Location!.AbsolutePath + past.Headers.Location.Query
+        );
     }
 
     [Fact]

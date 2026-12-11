@@ -25,7 +25,12 @@ internal static class Cells
                 b.AddAttribute(1, "class", "af-rowlink");
                 b.AddAttribute(2, "href", rowHref);
                 var text = value is null ? "" : Text(value, column, panel);
-                b.AddContent(3, text.Length > 0 ? text : rowLabel is { Length: > 0 } ? rowLabel : "—");
+                b.AddContent(
+                    3,
+                    text.Length > 0 ? text
+                        : rowLabel is { Length: > 0 } ? rowLabel
+                        : "—"
+                );
                 b.CloseElement();
                 return;
             }
@@ -76,7 +81,11 @@ internal static class Cells
             if (column.LinksTo is { } target)
             {
                 b.OpenElement(10, "a");
-                b.AddAttribute(11, "href", Links.Row(target, panel.Table(target)!.Key.Encode([value])));
+                b.AddAttribute(
+                    11,
+                    "href",
+                    Links.Row(target, panel.Table(target)!.Key.Encode([value]))
+                );
                 b.AddContent(12, link ?? Text(value, column, panel));
                 b.CloseElement();
                 return;

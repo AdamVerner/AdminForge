@@ -110,10 +110,12 @@ public static class AdminForgeExtensions
         // On the endpoints the host's scheme decides what a refused request gets: a cookie
         // scheme redirects to its login, a bearer scheme answers 401.
         // An unknown panel path renders the shell's not-found page; the router answers it.
-        var notFound = endpoints.MapFallback(
-            $"{PanelModel.Root}/{{**path}}",
-            () => new RazorComponentResult<App> { StatusCode = StatusCodes.Status404NotFound }
-        ).ExcludeFromDescription();
+        var notFound = endpoints
+            .MapFallback(
+                $"{PanelModel.Root}/{{**path}}",
+                () => new RazorComponentResult<App> { StatusCode = StatusCodes.Status404NotFound }
+            )
+            .ExcludeFromDescription();
         if (panel.Policy is not null)
         {
             components.RequireAuthorization(panel.Policy);

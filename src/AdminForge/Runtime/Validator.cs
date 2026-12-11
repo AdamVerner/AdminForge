@@ -35,7 +35,9 @@ internal static class Validator
             {
                 // A value type with no null would store its default for a cleared value. A box has no
                 // cleared state: unticked, it posts nothing, and that is false.
-                var nullable = !field.ClrType.IsValueType || Nullable.GetUnderlyingType(field.ClrType) is not null;
+                var nullable =
+                    !field.ClrType.IsValueType
+                    || Nullable.GetUnderlyingType(field.ClrType) is not null;
                 if (field.ClrType == typeof(bool))
                 {
                     if (given)

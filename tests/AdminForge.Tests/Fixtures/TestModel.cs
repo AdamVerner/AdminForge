@@ -50,7 +50,10 @@ public sealed class TestDb(DbContextOptions<TestDb> options) : DbContext(options
 
     protected override void OnModelCreating(ModelBuilder model)
     {
-        model.Entity<Ticket>().Property(t => t.CreatedAt).HasDefaultValueSql("'2026-01-02 03:04:05'");
+        model
+            .Entity<Ticket>()
+            .Property(t => t.CreatedAt)
+            .HasDefaultValueSql("'2026-01-02 03:04:05'");
         model.Entity<Gadget>().Property(g => g.Tier).HasDefaultValue("basic");
     }
 }

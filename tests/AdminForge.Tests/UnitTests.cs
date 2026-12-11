@@ -345,7 +345,9 @@ public class UnitTests
         );
         Assert.Equal(
             ["/admin/logo.png"],
-            System.Text.RegularExpressions.Regex.Matches(images, "<img src=\"([^\"]*)\"").Select(m => m.Groups[1].Value)
+            System
+                .Text.RegularExpressions.Regex.Matches(images, "<img src=\"([^\"]*)\"")
+                .Select(m => m.Groups[1].Value)
         );
         Assert.Contains("<a href=\"https://evil.test/p.png\">b</a>", images);
 

@@ -79,7 +79,15 @@ internal static class Sources
 {
     public static AdminQuery<T> Query<T>(ListRequest q)
         where T : class =>
-        new(new(q.Page, q.PageSize), q.Search, q.SortBy, q.Descending, q.Filters, q.Exact, q.Hidden);
+        new(
+            new(q.Page, q.PageSize),
+            q.Search,
+            q.SortBy,
+            q.Descending,
+            q.Filters,
+            q.Exact,
+            q.Hidden
+        );
 
     public static SourceModel Inline<T, TService>(
         Func<TService, AdminQuery<T>, CancellationToken, Task<AdminPage<T>>> list,

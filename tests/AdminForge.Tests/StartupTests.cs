@@ -56,7 +56,10 @@ public class StartupTests
                     p.AllowAnonymous()
                         .UseEntityFramework<TestDb>()
                         .Table<Ticket>(t => t.Hide(x => x.Notes))
-                        .Dashboard("ops", d => d.Row(r => r.Table<Ticket>("Recent", w => w.Columns(x => x.Notes)))),
+                        .Dashboard(
+                            "ops",
+                            d => d.Row(r => r.Table<Ticket>("Recent", w => w.Columns(x => x.Notes)))
+                        ),
                 "shows 'Notes', which table 'ticket' does not have"
             },
             {
@@ -65,7 +68,10 @@ public class StartupTests
                     p.AllowAnonymous()
                         .UseEntityFramework<TestDb>()
                         .Table<Ticket>(t => t.Hide(x => x.Notes))
-                        .Dashboard("ops", d => d.Row(r => r.Table<Ticket>("Recent", w => w.Sort(x => x.Notes)))),
+                        .Dashboard(
+                            "ops",
+                            d => d.Row(r => r.Table<Ticket>("Recent", w => w.Sort(x => x.Notes)))
+                        ),
                 "cannot sort by"
             },
             {
@@ -122,7 +128,11 @@ public class StartupTests
                         .Table<Ticket>(t => t.Column(x => x.AssigneeId, c => c.LinksTo<Event>())),
                 "Event, which has no table"
             },
-            { "mcp without a policy", p => p.AllowAnonymous().UseMcp(), "AdminForge MCP needs a policy" },
+            {
+                "mcp without a policy",
+                p => p.AllowAnonymous().UseMcp(),
+                "AdminForge MCP needs a policy"
+            },
             {
                 "two MCP tools with one name",
                 p =>
@@ -342,7 +352,9 @@ public class StartupTests
                                 )
                                 .Related<Contact>(c => c.CompanyId, r => r.Inline().Columns("nope"))
                         )
-                        .Table<Contact>(t => t.Source<ContactStore>(s => s.Filters(c => c.CompanyId))),
+                        .Table<Contact>(t =>
+                            t.Source<ContactStore>(s => s.Filters(c => c.CompanyId))
+                        ),
                 "shows 'contact' with a column 'nope'"
             },
             {
@@ -351,8 +363,7 @@ public class StartupTests
                     p.AllowAnonymous()
                         .Table<Grant>(t => t.Source<GrantStore>())
                         .Table<Contact>(t =>
-                            t.Source<ContactStore>()
-                                .Column(c => c.Name, c => c.LinksTo<Grant>())
+                            t.Source<ContactStore>().Column(c => c.Name, c => c.LinksTo<Grant>())
                         ),
                 "column Name links to 'grant', which has a composite key"
             },
@@ -379,7 +390,11 @@ public class StartupTests
     [Fact]
     public void A_panel_mapped_on_a_route_builder_that_is_not_the_app_is_refused_for_want_of_antiforgery()
     {
-        var app = PanelHost.Build(p => p.AllowAnonymous().UseEntityFramework<TestDb>().Table<Person>(), null, out var db);
+        var app = PanelHost.Build(
+            p => p.AllowAnonymous().UseEntityFramework<TestDb>().Table<Person>(),
+            null,
+            out var db
+        );
         using (db)
         {
             var failure = Record.Exception(() => new RoutesOnly(app).MapAdminForge());
@@ -392,6 +407,7 @@ public class StartupTests
     {
         public IServiceProvider ServiceProvider => app.ServiceProvider;
         public ICollection<EndpointDataSource> DataSources => app.DataSources;
+
         public IApplicationBuilder CreateApplicationBuilder() => app.CreateApplicationBuilder();
     }
 

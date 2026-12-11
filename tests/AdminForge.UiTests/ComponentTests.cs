@@ -22,7 +22,10 @@ public sealed record Item(int Id, string Title, Stage Stage);
 public sealed record Postpone(int Days);
 
 /// <summary>Keyed by text that URL-escapes, so a picker that hands back the escaped key is caught.</summary>
-public sealed record Mailbox([property: System.ComponentModel.DataAnnotations.Key] string Address, string Owner);
+public sealed record Mailbox(
+    [property: System.ComponentModel.DataAnnotations.Key] string Address,
+    string Owner
+);
 
 public sealed class Items : IAdminSource<Item, int>, IAdminWritable<Item>
 {
@@ -75,7 +78,8 @@ public sealed class ComponentTests : BunitContext
                 .Table<Mailbox>(t =>
                     t.Source<Items, string>(
                         (_, q, _) => Task.FromResult(AdminPage.From(mailboxes, q)),
-                        (_, key, _) => Task.FromResult(mailboxes.FirstOrDefault(m => m.Address == key))
+                        (_, key, _) =>
+                            Task.FromResult(mailboxes.FirstOrDefault(m => m.Address == key))
                     )
                 )
                 .Table<Item>(t =>
@@ -102,7 +106,11 @@ public sealed class ComponentTests : BunitContext
                                         ctx.Success($"Postponed {ctx.Input.Days} days.");
                                     })
                         )
-                        .Action("issue", "Issue key", a => a.Run(ctx => ctx.Result("```\nak_1\n```")))
+                        .Action(
+                            "issue",
+                            "Issue key",
+                            a => a.Run(ctx => ctx.Result("```\nak_1\n```"))
+                        )
                         .Action(
                             "copy",
                             "Copy",
@@ -110,7 +118,10 @@ public sealed class ComponentTests : BunitContext
                                 a.Run<Items>(
                                     (items, ctx) =>
                                     {
-                                        var copy = ctx.Row with { Id = items.Rows.Max(r => r.Id) + 1 };
+                                        var copy = ctx.Row with
+                                        {
+                                            Id = items.Rows.Max(r => r.Id) + 1,
+                                        };
                                         items.Rows.Add(copy);
                                         ctx.Open(copy);
                                         return Task.CompletedTask;
@@ -147,7 +158,9 @@ public sealed class ComponentTests : BunitContext
         );
         var picker = cut.FindComponent<MudAutocomplete<RowView>>();
         cut.WaitForAssertion(() => Assert.NotNull(picker.Instance.GetState(x => x.Value)));
-        await cut.InvokeAsync(() => picker.Instance.ValueChanged.InvokeAsync(picker.Instance.GetState(x => x.Value)));
+        await cut.InvokeAsync(() =>
+            picker.Instance.ValueChanged.InvokeAsync(picker.Instance.GetState(x => x.Value))
+        );
         Assert.Equal("ada@example.com", picked);
     }
 
@@ -234,7 +247,10 @@ public sealed class ComponentTests : BunitContext
 
         actions.Find("[data-af='action:copy']").Click();
         actions.WaitForAssertion(() =>
-            Assert.EndsWith("/admin/entities/item/3", Services.GetRequiredService<NavigationManager>().Uri)
+            Assert.EndsWith(
+                "/admin/entities/item/3",
+                Services.GetRequiredService<NavigationManager>().Uri
+            )
         );
     }
 
@@ -318,7 +334,14 @@ public sealed class FormatterTests
     public void A_number_groups_its_thousands_unless_it_identifies_a_row()
     {
         static ColumnModel Column(string name, bool key = false, string? links = null) =>
-            new() { Name = name, Title = name, ClrType = typeof(long), IsKey = key, LinksTo = links };
+            new()
+            {
+                Name = name,
+                Title = name,
+                ClrType = typeof(long),
+                IsKey = key,
+                LinksTo = links,
+            };
 
         Assert.Equal("97,586,799", ValueFormatter.Format(97586799L, Column("Bytes")));
         Assert.Equal("3,768", ValueFormatter.Format(3768));

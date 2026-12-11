@@ -155,9 +155,9 @@ public class InputTests
                                 .Options<TestDb>(
                                     i => i.Team,
                                     (_, x, _) =>
-                                        Task.FromResult<IReadOnlyList<AdminOption>>(
-                                            [new($"{x.Status}-team", "Team")]
-                                        )
+                                        Task.FromResult<IReadOnlyList<AdminOption>>([
+                                            new($"{x.Status}-team", "Team"),
+                                        ])
                                 )
                                 .Run(ctx => ctx.Success($"{ctx.Input.Title} for {ctx.Input.Team}"))
                     )
@@ -207,7 +207,10 @@ public class InputTests
         );
 
         // A row the action does not apply to does not offer it, and a direct call says why.
-        Assert.DoesNotContain("retitle", (await admin.Panel.GetAsync("ticket", done))!.Row.Allowed.Actions);
+        Assert.DoesNotContain(
+            "retitle",
+            (await admin.Panel.GetAsync("ticket", done))!.Row.Allowed.Actions
+        );
         Assert.Equal(
             "Retitle does not apply to Done one.",
             (
@@ -218,9 +221,16 @@ public class InputTests
         );
 
         // Over MCP the row's choices cannot be listed up front; the tool names the row an action opened.
-        Assert.False((await admin.Panel.ActionFormAsync("ticket", null, "retitle")).Options.ContainsKey("Team"));
+        Assert.False(
+            (await admin.Panel.ActionFormAsync("ticket", null, "retitle")).Options.ContainsKey(
+                "Team"
+            )
+        );
         var outcome = await admin.Panel.RunActionAsync("ticket", open, "duplicate", Args());
-        Assert.Equal("Open one (copy)", (await admin.Panel.GetAsync("ticket", outcome.Open!))!.Row.Label);
+        Assert.Equal(
+            "Open one (copy)",
+            (await admin.Panel.GetAsync("ticket", outcome.Open!))!.Row.Label
+        );
         await using var mcp = await host.ConnectMcpAsync();
         var duplicated = Text(await mcp.CallToolAsync("ticket_duplicate", Args(("key", open))));
         var last = await host.Db(db => db.Tickets.MaxAsync(x => x.Id));
@@ -330,10 +340,16 @@ public class InputTests
     public async Task An_unticked_box_is_false_not_missing(string? urgent, bool expected)
     {
         await using var host = await PanelHost.StartAsync(p =>
-            p.Form<AlertInput>("alert", f => f.Run(ctx => ctx.Success($"Urgent: {ctx.Input.Urgent}.")))
+            p.Form<AlertInput>(
+                "alert",
+                f => f.Run(ctx => ctx.Success($"Urgent: {ctx.Input.Urgent}."))
+            )
         );
         using var admin = host.As();
-        var outcome = await admin.Panel.SubmitFormAsync("alert", Args(("Message", "Hi"), ("Urgent", urgent)));
+        var outcome = await admin.Panel.SubmitFormAsync(
+            "alert",
+            Args(("Message", "Hi"), ("Urgent", urgent))
+        );
         Assert.Equal($"Urgent: {expected}.", outcome.Message);
     }
 

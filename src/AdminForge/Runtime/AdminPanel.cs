@@ -6,7 +6,6 @@ namespace AdminForge;
 /// <summary>The panel's one runtime surface, addressed by stable ids; its views never carry the row itself.</summary>
 internal sealed class AdminPanel(PanelModel model, OperationRunner runner)
 {
-
     public PanelModel Model => model;
 
     /// <summary>Recorded on audit events; MCP sets it for the calls it makes.</summary>

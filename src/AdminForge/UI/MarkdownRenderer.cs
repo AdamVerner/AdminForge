@@ -72,7 +72,8 @@ internal static class MarkdownRenderer
     private static bool IsLocal(string? url)
     {
         var compact = new string((url ?? "").Where(c => c > ' ').ToArray()).Replace('\\', '/');
-        return Uri.TryCreate(compact, UriKind.Relative, out _) && !compact.StartsWith("//", StringComparison.Ordinal);
+        return Uri.TryCreate(compact, UriKind.Relative, out _)
+            && !compact.StartsWith("//", StringComparison.Ordinal);
     }
 
     private static bool IsSafe(string? url)

@@ -40,10 +40,9 @@ internal static class ValueFormatter
             // Four decimals would print a tiny reading as "0" or "-0".
             double or float when custom is null => ((IFormattable)value).ToString(
                 Math.Abs(Convert.ToDouble(value, CultureInfo.InvariantCulture)) is > 0 and < 1e-4
-                    ? "G4"
-                    : grouped
-                        ? "#,0.####"
-                        : "0.####",
+                        ? "G4"
+                    : grouped ? "#,0.####"
+                    : "0.####",
                 CultureInfo.InvariantCulture
             ),
             decimal m when grouped => m.ToString("N" + m.Scale, CultureInfo.InvariantCulture),

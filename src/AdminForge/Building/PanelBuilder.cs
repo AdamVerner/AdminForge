@@ -1,6 +1,6 @@
 using System.Security.Claims;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -282,11 +282,17 @@ public sealed class PanelBuilder
             var table = tables.First(t => t.Id == widget.TableId);
             var who = $"Table widget '{widget.Title}' on dashboard '{dashboard.Id}'";
             if (widget.Columns?.FirstOrDefault(c => table.Column(c) is null) is { } unknown)
-                throw new InvalidOperationException($"{who} shows '{unknown}', which table '{table.Id}' does not have.");
+                throw new InvalidOperationException(
+                    $"{who} shows '{unknown}', which table '{table.Id}' does not have."
+                );
             if (widget.Take > _maxPageSize)
-                throw new InvalidOperationException($"{who} takes {widget.Take} rows, more than the panel's MaxPageSize of {_maxPageSize}.");
+                throw new InvalidOperationException(
+                    $"{who} takes {widget.Take} rows, more than the panel's MaxPageSize of {_maxPageSize}."
+                );
             if (widget.SortBy is { } sort && table.Column(sort) is not { Sortable: true })
-                throw new InvalidOperationException($"{who} sorts by '{sort}', which table '{table.Id}' cannot sort by.");
+                throw new InvalidOperationException(
+                    $"{who} sorts by '{sort}', which table '{table.Id}' cannot sort by."
+                );
         }
         if (dashboards.Count(d => d.Home) > 1)
             throw new InvalidOperationException(

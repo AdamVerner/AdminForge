@@ -30,7 +30,8 @@ internal sealed class SignedOutSessions(TimeProvider clock)
     }
 
     public bool Ended(ClaimsPrincipal user) =>
-        user.FindFirst(Revalidation.SessionClaim)?.Value is { } session && _forgetAt.ContainsKey(session);
+        user.FindFirst(Revalidation.SessionClaim)?.Value is { } session
+        && _forgetAt.ContainsKey(session);
 }
 
 internal static class Revalidation
